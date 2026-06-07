@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ID Selector Tool</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', Arial, sans-serif;
+      margin: 20px;
+      background: linear-gradient(135deg, #f8e7f2, #e6f0f7);
+      color: #4a4a6a;
+    }
+    h1 {
+      text-align: center;
+      color: #6b5b95;
+      margin-bottom: 30px;
+    }
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 25px;
+    }
+    .box {
+      background: rgba(255, 255, 255, 0.95);
+      padding: 25px;
+      border-radius: 20px;
+      box-shadow: 0 8px 25px rgba(107, 91, 149, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.6);
+    }
+    textarea {
+      width: 100%;
+      height: 200px;
+      padding: 14px;
+      font-family: monospace;
+      font-size: 16px;
+      border: 2px solid #b4c9e3;
+      border-radius: 12px;
+      resize: vertical;
+      background: #fdfaff;
+    }
+    button {
+      padding: 12px 18px;
+      margin: 6px 6px 6px 0;
+      font-size: 14px;
+      border: none;
+      border-radius: 12px;
+      cursor: pointer;
+      font-weight: 500;
+      transition: all 0.3s ease;
+    }
+    .btn-primary { 
+      background: #a8b8e0; 
+      color: #3a4a7a; 
+    }
+    .btn-primary:hover { background: #8fa6d4; }
+
+    .btn-success { 
+      background: #a8d5c0; 
+      color: #2e5c4a; 
+    }
+    .btn-success:hover { background: #8fc9b0; }
+
+    .btn-danger { 
+      background: #f4b8b8; 
+      color: #7a3a3a; 
+    }
+    .btn-danger:hover { background: #f09999; }
+
+    .id-button {
+      background: #f0e6f5;
+      color: #4a4a6a;
+      margin: 6px 6px 6px 0;
+      padding: 12px 16px;
+      font-size: 15px;
+      border: 2px solid #d4c2e3;
+      border-radius: 12px;
+      transition: all 0.3s ease;
+    }
+    .id-button:hover:not(.selected) {
+      background: #c8b3e0;
+      color: white;
+      transform: translateY(-2px);
+    }
+    .id-button.selected {
+      background: #9ed9c0;
+      color: #2e5c4a;
+      border-color: #7ac9a8;
+      transform: scale(1.02);
+    }
+
+    #selected {
+      background: #fdfaff;
+      border: 2px solid #9ed9c0;
+      min-height: 200px;
+      white-space: pre-wrap;
+      word-break: break-all;
+      padding: 14px;
+      font-size: 15.5px;
+    }
+    .id-container {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .counter {
+      font-weight: bold;
+      color: #6b5b95;
+      margin: 12px 0;
+      font-size: 1.1em;
+    }
+    .footer {
+      text-align: center;
+      margin-top: 40px;
+      color: #6b5b95;
+      font-size: 15px;
+      font-weight: 500;
+    }
+  </style>
+</head>
+<body>
+  <h1>ID Selector Tool</h1>
+
+  <div class="container">
+    <!-- Left Side -->
+    <div class="box">
+      <h2>1. Paste your IDs here</h2>
+      <p style="color:#6b5b95; font-size:14.5px;">Paste once — everything stays after refresh</p>
+      <textarea id="pasteArea" placeholder="Paste your IDs here..."></textarea>
+      <br><br>
+      <button class="btn-primary" onclick="parseIDs()">Parse IDs →</button>
+      <button class="btn-danger" onclick="clearPaste()">Clear Paste Box</button>
+    </div>
+
+    <!-- Right Side -->
+    <div class="box">
+      <h2>2. Selected Sequence</h2>
+      <div class="counter" id="counter">Selected: 0</div>
+      <textarea id="selected" readonly placeholder="Clicked IDs appear here..."></textarea>
+      <br><br>
+      <button class="btn-success" onclick="copyToClipboard()">📋 Copy for Excel / Google Sheets</button>
+      <button class="btn-danger" onclick="clearAll()">Clear Everything</button>
+    </div>
+  </div>
+
+  <!-- Clickable IDs -->
+  <div class="box">
+    <h2>3. Click to Add / Click again to Remove</h2>
+    <div id="idButtons" class="id-container"></div>
+  </div>
+
+  <div class="footer">
+    Made by Ankur with love ❤️
+  </div>
+
+  <script>
+    let selectedIDs = [];
+    let allIDs = new Set();
+    let buttonMap = new Map();
+
+    function loadSavedData() {
+      const savedAll = localStorage.getItem('allIDs');
+      const savedSelected = localStorage.getItem('selectedIDs');
+
+      if (savedAll) {
+        allIDs = new Set(JSON.parse(savedAll));
+        renderButtons();
+      }
+
+      if (savedSelected) {
+        selectedIDs = JSON.parse(savedSelected);
+        updateSelectedDisplay();
+        markSelectedButtons();
+      }
+    }
+
+    function saveAllData() {
+      localStorage.setItem('allIDs', JSON.stringify([...allIDs]));
+      localStorage.setItem('selectedIDs', JSON.stringify(selectedIDs));
+    }
+
+    function parseIDs() {
+      const pasteArea = document.getElementById('pasteArea');
+      let text = pasteArea.value.trim();
+      
+      if (!text) {
+        alert("Please paste some IDs first!");
+        return;
+      }
+
+      text = text.replace(/NO SAMPLE/g, '__NOSAMPLE__');
+
+      let rawIDs = text.split(/[\n|,\t\s]+/)
+                       .map(id => id.trim())
+                       .filter(id => id.length > 0);
+
+      rawIDs = rawIDs.map(id => id === '__NOSAMPLE__' ? 'NO SAMPLE' : id);
+
+      allIDs = new Set(rawIDs);
+      renderButtons();
+      saveAllData();
+    }
+
+    function renderButtons() {
+      const container = document.getElementById('idButtons');
+      container.innerHTML = '';
+      buttonMap.clear();
+
+      allIDs.forEach(id => {
+        const btn = document.createElement('button');
+        btn.className = 'id-button';
+        btn.textContent = id;
+        btn.onclick = () => toggleID(id, btn);
+        container.appendChild(btn);
+        buttonMap.set(id, btn);
+      });
+
+      markSelectedButtons();
+    }
+
+    function markSelectedButtons() {
+      buttonMap.forEach((btn, id) => {
+        if (selectedIDs.includes(id)) {
+          btn.classList.add('selected');
+        } else {
+          btn.classList.remove('selected');
+        }
+      });
+    }
+
+    function toggleID(id, btn) {
+      const index = selectedIDs.indexOf(id);
+
+      if (index !== -1) {
+        selectedIDs.splice(index, 1);
+        btn.classList.remove('selected');
+      } else {
+        selectedIDs.push(id);
+        btn.classList.add('selected');
+      }
+
+      updateSelectedDisplay();
+      saveAllData();
+    }
+
+    function updateSelectedDisplay() {
+      const selectedBox = document.getElementById('selected');
+      const counter = document.getElementById('counter');
+      
+      selectedBox.value = selectedIDs.join('\n');
+      counter.textContent = `Selected: ${selectedIDs.length}`;
+
+      // Auto-scroll to bottom
+      selectedBox.scrollTop = selectedBox.scrollHeight;
+    }
+
+    function clearAll() {
+      if (confirm("Clear ALL data (parsed IDs + selections)?")) {
+        selectedIDs = [];
+        allIDs = new Set();
+        localStorage.removeItem('allIDs');
+        localStorage.removeItem('selectedIDs');
+        
+        document.getElementById('idButtons').innerHTML = '';
+        document.getElementById('selected').value = '';
+        document.getElementById('counter').textContent = 'Selected: 0';
+        buttonMap.clear();
+      }
+    }
+
+    function copyToClipboard() {
+      const selectedBox = document.getElementById('selected');
+      if (!selectedBox.value) {
+        alert("Nothing to copy yet!");
+        return;
+      }
+      
+      navigator.clipboard.writeText(selectedBox.value).then(() => {
+        alert("✅ Copied successfully!\nPaste directly into Excel or Google Sheets.");
+      });
+    }
+
+    function clearPaste() {
+      document.getElementById('pasteArea').value = '';
+    }
+
+    // Initialize
+    window.onload = function() {
+      loadSavedData();
+    };
+  </script>
+</body>
+</html>
